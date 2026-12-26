@@ -136,13 +136,14 @@ export function attachCases(
   const show = (loaded: CaseViewer, trigger: HTMLElement) => {
     const item = itemOf(trigger);
     if (!item) return;
-    const session = { trigger };
+    const session = { trigger, shown: false };
     active = session;
     dialog.setAttribute("aria-label", item.title);
     loaded.show(item, () => trigger.getBoundingClientRect(), {
       onShown: () => {
         trigger.classList.add(LIFTED);
         dialog.dataset.state = "ready";
+        session.shown = true;
         preload(loaded, neighbour(trigger, 1));
         preload(loaded, neighbour(trigger, -1));
       },
@@ -150,11 +151,9 @@ export function attachCases(
         dialog.dataset.state = "closing";
       },
       onClosed: () => {
-        if (active !== session) {
-          if (active?.trigger !== trigger) trigger.classList.remove(LIFTED);
-          return;
-        }
-        trigger.classList.remove(LIFTED);
+        if (session.shown) trigger.classList.remove(LIFTED);
+        session.shown = false;
+        if (active !== session) return;
         active = null;
         dismiss(trigger);
       },

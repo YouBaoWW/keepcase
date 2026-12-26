@@ -77,6 +77,30 @@ test("stepping away and straight back keeps the dialog on the first game", async
   cases.destroy();
 });
 
+test("a cover stays hidden until another game replaces its case", async () => {
+  const cases = attach();
+  button("b").click();
+  await settle();
+  const [viewer] = loader.viewers;
+  const first = viewer.last;
+  viewer.show = (shown, _dock, hooks = {}) => {
+    viewer.shown.push({ item: shown, hooks });
+  };
+  first.hooks.onStep?.(1);
+  const second = viewer.last;
+  second.hooks.onStep?.(-1);
+  second.hooks.onClosed?.();
+  const third = viewer.last;
+  third.hooks.onStep?.(1);
+  third.hooks.onClosed?.();
+  expect(button("b").className).toBe("keepcase-lifted");
+  first.hooks.onClosed?.();
+  viewer.last.hooks.onShown?.();
+  expect(button("b").className).toBe("");
+  expect(button("c").className).toBe("keepcase-lifted");
+  cases.destroy();
+});
+
 test("closing hands focus back to the trigger", async () => {
   const cases = attach();
   button("a").click();
