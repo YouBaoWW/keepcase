@@ -1,6 +1,6 @@
 {
   "name": "@draguta/keepcase",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Interactive 3D game cases and discs for React, Svelte, Astro, and plain JavaScript.",
   "type": "module",
   "license": "MIT",
