@@ -55,6 +55,28 @@ test("stepping walks the shelf and stops at the ends", async () => {
   cases.destroy();
 });
 
+test("stepping away and straight back keeps the dialog on the first game", async () => {
+  const cases = attach();
+  button("b").click();
+  await settle();
+  const [viewer] = loader.viewers;
+  const first = viewer.last;
+  first.hooks.onStep?.(1);
+  viewer.last.hooks.onStep?.(-1);
+  first.hooks.onClosed?.();
+  await settle();
+  expect(dialog().open).toBe(true);
+  expect(dialog().getAttribute("aria-label")).toBe("Game b");
+  expect(button("b").className).toBe("keepcase-lifted");
+  expect(button("c").className).toBe("");
+  cases.close();
+  await settle();
+  expect(dialog().open).toBe(false);
+  expect(button("b").className).toBe("");
+  expect(document.activeElement).toBe(button("b"));
+  cases.destroy();
+});
+
 test("closing hands focus back to the trigger", async () => {
   const cases = attach();
   button("a").click();
