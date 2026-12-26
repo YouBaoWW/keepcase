@@ -15,7 +15,7 @@ function setup(captured: boolean) {
     target.dispatchEvent(
       new PointerEvent(type, { pointerId, clientX, pointerType: "touch" })
     );
-  return { ...calls, fire };
+  return { ...calls, target, fire };
 }
 
 test("a second finger neither turns the case nor ends the drag", () => {
@@ -36,6 +36,18 @@ test("a drag that lost its pointer does not block the next one", () => {
   fire("pointerdown", 2, 250);
   fire("pointermove", 2, 280);
   expect(onTurn).toHaveBeenCalledTimes(1);
+});
+
+test("losing focus settles the case only while a spin key is held", () => {
+  const { target, onRelease } = setup(true);
+  target.dispatchEvent(new Event("blur"));
+  expect(onRelease).not.toHaveBeenCalled();
+  target.dispatchEvent(new KeyboardEvent("keydown", { key: "a" }));
+  target.dispatchEvent(new KeyboardEvent("keydown", { key: "d" }));
+  target.dispatchEvent(new Event("blur"));
+  target.dispatchEvent(new Event("blur"));
+  expect(onRelease).toHaveBeenCalledTimes(1);
+  expect(onRelease).toHaveBeenCalledWith(0);
 });
 
 test("letter shortcuts follow the key position only on non-Latin layouts", () => {
