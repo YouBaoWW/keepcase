@@ -9,11 +9,17 @@ const SPIN_KEYS = { a: -1, d: 1 } as const;
 const GLIDE_MS = 170;
 const STALE_MS = 80;
 const DRAG_SLOP = 4;
+const NON_LATIN_LETTER = /^(?!\p{Script=Latin})[\p{L}\p{M}]/u;
 
 type SpinKey = keyof typeof SPIN_KEYS;
 
 function isSpinKey(key: string): key is SpinKey {
   return key === "a" || key === "d";
+}
+
+function shortcutKey({ key, code }: KeyboardEvent) {
+  if (NON_LATIN_LETTER.test(key)) return code.replace("Key", "").toLowerCase();
+  return key.length === 1 ? key.toLowerCase() : key;
 }
 
 interface ViewerInputCallbacks {
@@ -47,7 +53,7 @@ export function createViewerInput(
     v: number;
   } | null = null;
   let moved = false;
-  const held = new Set<SpinKey>();
+  const held = new Map<SpinKey, string>();
   let spinRaf = 0;
 
   const cancelSpinFrame = () => {
@@ -61,9 +67,9 @@ export function createViewerInput(
     cancelSpinFrame();
   };
 
-  const startSpin = (key: SpinKey) => {
+  const startSpin = (key: SpinKey, code: string) => {
     if (held.has(key)) return;
-    held.add(key);
+    held.set(key, code);
     if (held.size > 1) return;
     let last = performance.now();
     const tick = (now: number) => {
@@ -72,7 +78,7 @@ export function createViewerInput(
         return;
       }
       let direction = 0;
-      for (const heldKey of held) direction += SPIN_KEYS[heldKey];
+      for (const heldKey of held.keys()) direction += SPIN_KEYS[heldKey];
       callbacks.onTurn(
         (direction * SPIN_PER_SECOND * Math.min(now - last, 50)) / 1000
       );
@@ -82,9 +88,14 @@ export function createViewerInput(
     spinRaf = requestAnimationFrame(tick);
   };
 
-  const endSpin = (key: SpinKey) => {
-    held.delete(key);
-    if (held.size) return;
+  const endSpin = (key: string, code: string) => {
+    let ended = isSpinKey(key);
+    for (const [heldKey, heldCode] of held) {
+      if (heldKey !== key && (!code || heldCode !== code)) continue;
+      held.delete(heldKey);
+      ended = true;
+    }
+    if (!ended || held.size) return;
     cancelSpinFrame();
     callbacks.onRelease(0);
   };
@@ -179,7 +190,7 @@ export function createViewerInput(
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
-    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    const key = shortcutKey(e);
     if (key === "Enter" || key === " ") {
       if (!moved && !e.repeat) callbacks.onToggle();
     } else if (key === "f") {
@@ -190,7 +201,7 @@ export function createViewerInput(
       if (!callbacks.onDismiss()) return;
       e.stopPropagation();
     } else if (isSpinKey(key)) {
-      startSpin(key);
+      startSpin(key, e.code);
     } else if (key === "ArrowLeft" || key === "ArrowRight") {
       if (!e.repeat) {
         callbacks.onStep(key === "ArrowLeft" ? -1 : 1);
@@ -202,8 +213,7 @@ export function createViewerInput(
   };
 
   const onKeyUp = (e: KeyboardEvent) => {
-    const key = e.key.toLowerCase();
-    if (isSpinKey(key)) endSpin(key);
+    endSpin(shortcutKey(e), e.code);
   };
 
   target.addEventListener("pointerdown", onPointerDown);
