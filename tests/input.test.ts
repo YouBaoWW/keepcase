@@ -4,6 +4,9 @@ import { createViewerInput } from "../src/case/input";
 function setup() {
   const target = document.body.appendChild(document.createElement("div"));
   target.getBoundingClientRect = () => new DOMRect(0, 0, 400, 400);
+  const captured = new Set<number>();
+  target.setPointerCapture = (id) => void captured.add(id);
+  target.hasPointerCapture = (id) => captured.has(id);
   const callbacks = {
     isBusy: () => false,
     hitTest: mock(() => "case" as const),
@@ -22,18 +25,21 @@ function setup() {
   const input = createViewerInput(target, callbacks);
   const pointer =
     (pointerId: number, pointerType: string) =>
-    (type: string, clientX = 0) =>
-      target.dispatchEvent(
-        new PointerEvent(`pointer${type}`, {
-          pointerId,
-          pointerType,
-          clientX,
-          clientY: 100,
-        })
-      );
+    (type: string, clientX = 0) => {
+      const event = new PointerEvent(`pointer${type}`, {
+        pointerId,
+        pointerType,
+        clientX,
+        clientY: 100,
+      });
+      Object.defineProperty(event, "isTrusted", { value: true });
+      target.dispatchEvent(event);
+      if (type === "up" || type === "cancel") captured.delete(pointerId);
+    };
   return {
     ...callbacks,
     input,
+    captured,
     first: pointer(2, "touch"),
     second: pointer(3, "touch"),
     mouse: pointer(1, "mouse"),
@@ -127,4 +133,17 @@ test("a mouse is ignored during a touch drag and hovers again after it", () => {
   mouse("move", 300);
   expect(onPointer).toHaveBeenLastCalledWith(0.5, -0.5);
   expect(onHoverChange).toHaveBeenLastCalledWith("case");
+});
+
+test("a drag that lost its finger does not block the next one", () => {
+  const { captured, first, second, onTurn, onRelease } = viewer;
+  first("down", 50);
+  first("move", 70);
+  captured.clear();
+  onTurn.mockClear();
+  second("down", 300);
+  second("move", 320);
+  second("up", 320);
+  expect(onTurn).toHaveBeenCalledTimes(1);
+  expect(onRelease).toHaveBeenCalledTimes(1);
 });

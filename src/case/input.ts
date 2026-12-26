@@ -88,7 +88,8 @@ export function createViewerInput(
   };
 
   const onPointerDown = (e: PointerEvent) => {
-    if (drag || e.button > 0) return;
+    if (e.button > 0) return;
+    if (drag && target.hasPointerCapture(drag.pointerId)) return;
     moved = false;
     drag = {
       pointerId: e.pointerId,
