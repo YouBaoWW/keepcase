@@ -64,7 +64,7 @@ export function attachCases(
   const { signal } = listeners;
   const detailsCache = new Map<string, Promise<CaseBackDetails>>();
   let viewer: Promise<CaseViewer> | null = null;
-  let active: HTMLElement | null = null;
+  let active: { trigger: HTMLElement } | null = null;
   let warmTimer = 0;
 
   const details = (id: string) => {
@@ -123,7 +123,8 @@ export function attachCases(
   const show = (loaded: CaseViewer, trigger: HTMLElement) => {
     const item = itemOf(trigger);
     if (!item) return;
-    active = trigger;
+    const session = { trigger };
+    active = session;
     dialog.setAttribute("aria-label", item.title);
     loaded.show(item, () => trigger.getBoundingClientRect(), {
       onShown: () => {
@@ -136,8 +137,11 @@ export function attachCases(
         dialog.dataset.state = "closing";
       },
       onClosed: () => {
+        if (active !== session) {
+          if (active?.trigger !== trigger) trigger.classList.remove(LIFTED);
+          return;
+        }
         trigger.classList.remove(LIFTED);
-        if (active !== trigger) return;
         active = null;
         dialog.close();
         trigger.focus({ preventScroll: true });
