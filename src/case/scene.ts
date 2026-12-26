@@ -662,6 +662,20 @@ export function createCaseScene(
       invalidate();
     },
 
+    setSpine(item: CaseItem, images: HTMLImageElement[]) {
+      if (!active || disposed) return;
+      drawings.spine = () =>
+        materials.setSpine(spineTexture(images, item, fonts));
+      drawings.spine();
+      invalidate();
+    },
+
+    setFoil(image: HTMLImageElement) {
+      if (!active || disposed) return;
+      materials.setFoil(coverTexture(image));
+      invalidate();
+    },
+
     setPlastic(finish: PlasticFinish) {
       if (disposed) return;
       shared.setPlastic(finish);
