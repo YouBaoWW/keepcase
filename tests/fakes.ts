@@ -56,6 +56,7 @@ export class FakeViewer implements SuspendableViewer {
   destroy = mock(() => {});
   suspend = mock((_release: boolean) => {});
   resume = mock(() => {});
+  dismiss = mock(() => true);
   requestClose = mock(() => {
     if (!this.last) return;
     const { hooks } = this.last;
