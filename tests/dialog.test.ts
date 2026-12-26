@@ -103,6 +103,24 @@ test("a failed load closes the dialog and can be retried", async () => {
   cases.destroy();
 });
 
+test("details that fail reach the viewer as an error and can be retried", async () => {
+  const recovered = { blurb: "A classic" };
+  const fetchDetails = mock(async () => recovered);
+  fetchDetails.mockRejectedValueOnce(new Error("offline"));
+  const cases = attach({ details: fetchDetails });
+  button("a").click();
+  await settle();
+  const load = loader.viewers[0].options.loadDetails!;
+  const failed = load("a");
+  expect(await cases.details("a")).toEqual({});
+  await expect(failed).rejects.toThrow("offline");
+  expect(fetchDetails).toHaveBeenCalledTimes(1);
+  expect(await load("a")).toEqual(recovered);
+  expect(await cases.details("a")).toEqual(recovered);
+  expect(fetchDetails).toHaveBeenCalledTimes(2);
+  cases.destroy();
+});
+
 test("setTriggers adds, removes and never binds twice", async () => {
   const cases = attach({}, '[data-game="a"]');
   button("b").click();
@@ -167,5 +185,32 @@ test("a trigger reopened while the viewer loads is shown once", async () => {
   await release();
   expect(dialog().open).toBe(true);
   expect(loader.viewers[0].shown).toHaveLength(1);
+  cases.destroy();
+});
+
+test("escape on the close button goes back one step", async () => {
+  const cases = attach();
+  button("a").click();
+  await settle();
+  const [viewer] = loader.viewers;
+  const escape = (init: KeyboardEventInit = {}) => {
+    const event = new KeyboardEvent("keydown", {
+      key: "Escape",
+      bubbles: true,
+      cancelable: true,
+      ...init,
+    });
+    dialog().querySelector("[data-case-close]")!.dispatchEvent(event);
+    return event;
+  };
+  expect(escape().defaultPrevented).toBe(true);
+  expect(escape({ repeat: true }).defaultPrevented).toBe(true);
+  await settle();
+  expect(viewer.dismiss).toHaveBeenCalledTimes(1);
+  pressEscape();
+  await settle();
+  expect(viewer.dismiss).toHaveBeenCalledTimes(2);
+  expect(viewer.requestClose).not.toHaveBeenCalled();
+  expect(dialog().open).toBe(true);
   cases.destroy();
 });

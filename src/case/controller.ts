@@ -9,11 +9,13 @@ import type {
   CaseViewerOptions,
   SuspendableViewer,
 } from "../types";
+import type { BackImages } from "./art/back";
 import { createViewerInput } from "./input";
 import { createCaseScene, type Hit } from "./scene";
 import { snapToFace, squareUp } from "./spring";
 
 const FACE_SNAP = 0.55;
+const EXTRAS_MS = 300;
 const CONTEXT_LOST =
   "The browser dropped the WebGL context of a case. The page may have too many WebGL canvases.";
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
@@ -74,6 +76,14 @@ async function loadBackImages({ shots, logo }: CaseBackDetails) {
   return { shots: loadedShots, logo: loadedLogo };
 }
 
+function soon<T>(pending: Promise<T>): Promise<T | undefined> {
+  let timer = 0;
+  const late = new Promise<undefined>((resolve) => {
+    timer = window.setTimeout(resolve, EXTRAS_MS, undefined);
+  });
+  return Promise.race([pending, late]).finally(() => clearTimeout(timer));
+}
+
 export function createCaseViewer(
   container: HTMLElement,
   options: CaseViewerOptions = {}
@@ -123,10 +133,14 @@ export function createCaseViewer(
   const drawBack = async (session: Session) => {
     const { item, img, back, swapping } = session;
     if (!img || !back || swapping) return;
-    const images = await loadBackImages(back);
-    if (session === current && session.back === back) {
+    const draw = (images: BackImages) => {
+      if (session !== current || session.back !== back) return;
       scene.setBack(img, item, back, images);
-    }
+    };
+    const pending = loadBackImages(back);
+    const ready = await soon(pending);
+    draw(ready ?? { shots: [], logo: null });
+    if (!ready) draw(await pending);
   };
 
   const setOpen = (open: boolean) => {
@@ -353,12 +367,12 @@ export function createCaseViewer(
     const dock = session.dock?.();
     const pendingDetails = loadDetails(item.id);
     void pendingDetails.then(loadBackImages);
-    let assets;
+    const pendingSpine = loadSpineImages(item);
+    const pendingFoil = loadImages(item.foil ? [item.foil] : []);
+    let cover: HTMLImageElement;
     try {
-      assets = await Promise.all([
+      [cover] = await Promise.all([
         loadImage(item.cover),
-        loadSpineImages(item),
-        item.foil ? loadImage(item.foil).catch(() => null) : null,
         loadPrimaryFonts(fonts),
       ]);
     } catch (error) {
@@ -368,10 +382,13 @@ export function createCaseViewer(
       options.onError?.(error);
       return;
     }
+    const [spine, foil] = await Promise.all([
+      soon(pendingSpine),
+      soon(pendingFoil),
+    ]);
     if (session !== current || session.closing) return;
 
-    const [cover, spine, foil] = assets;
-    const art = { item, cover, spine, foil };
+    const art = { item, cover, spine: spine ?? [], foil: foil?.[0] ?? null };
     const onDocked = () => {
       if (current?.closing) finish(current);
     };
@@ -401,6 +418,16 @@ export function createCaseViewer(
     displayed = session;
     retire(outgoing);
     if (session !== current) return;
+    if (!spine) {
+      void pendingSpine.then((images) => {
+        if (session === current && images.length) scene.setSpine(item, images);
+      });
+    }
+    if (!foil) {
+      void pendingFoil.then(([image]) => {
+        if (session === current && image) scene.setFoil(image);
+      });
+    }
     void drawBack(session);
     hooks.onShown?.();
     if (session !== current) return;
@@ -487,6 +514,7 @@ export function createCaseViewer(
   return {
     show,
     requestClose,
+    dismiss,
     setBack,
     preload,
     warmUp,

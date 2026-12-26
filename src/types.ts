@@ -134,6 +134,7 @@ export interface CaseViewer {
 }
 
 export interface SuspendableViewer extends CaseViewer {
+  dismiss(): boolean;
   suspend(release: boolean): void;
   resume(): void;
 }

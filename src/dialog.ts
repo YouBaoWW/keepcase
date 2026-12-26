@@ -4,10 +4,12 @@ import type {
   CaseItem,
   CaseViewer,
   CaseViewerOptions,
+  SuspendableViewer,
 } from "./types";
 
 const HOVER_MS = 120;
 const LIFTED = "keepcase-lifted";
+const OPEN_INSIDE = ":is(dialog[open], :popover-open)";
 const ignore = () => {};
 
 export interface AttachCasesOptions extends Omit<
@@ -63,31 +65,27 @@ export function attachCases(
   const listeners = new AbortController();
   const { signal } = listeners;
   const detailsCache = new Map<string, Promise<CaseBackDetails>>();
-  let viewer: Promise<CaseViewer> | null = null;
+  let viewer: Promise<SuspendableViewer> | null = null;
   let active: { trigger: HTMLElement } | null = null;
   let waiting: { trigger: HTMLElement } | null = null;
   let warmTimer = 0;
 
-  const details = (id: string) => {
+  const loadDetails = (id: string) => {
     let pending = detailsCache.get(id);
     if (!pending) {
-      pending = (async () => {
-        try {
-          return (await fetchDetails?.(id)) ?? {};
-        } catch {
-          detailsCache.delete(id);
-          return {};
-        }
-      })();
+      pending = (async () => (await fetchDetails?.(id)) ?? {})();
       detailsCache.set(id, pending);
+      pending.catch(() => detailsCache.delete(id));
     }
     return pending;
   };
 
+  const details = (id: string) => loadDetails(id).catch(() => ({}));
+
   const loadViewer = () => {
     viewer ??= loadCreateCaseViewer().then((createCaseViewer) => {
       signal.throwIfAborted();
-      return createCaseViewer(root, { ...options, loadDetails: details });
+      return createCaseViewer(root, { ...options, loadDetails });
     });
     return viewer;
   };
@@ -105,6 +103,11 @@ export function attachCases(
     } else {
       viewer?.then((loaded) => loaded.requestClose(), ignore);
     }
+  };
+
+  const goBack = () => {
+    if (waiting) close();
+    else viewer?.then((loaded) => loaded.dismiss(), ignore);
   };
 
   const onLoadError = (error: unknown) => {
@@ -213,10 +216,20 @@ export function attachCases(
   setTriggers(target);
 
   dialog.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (dialog.querySelector(OPEN_INSIDE)) return;
+      event.preventDefault();
+      if (!event.repeat) goBack();
+    },
+    { signal }
+  );
+  dialog.addEventListener(
     "cancel",
     (event) => {
       event.preventDefault();
-      close();
+      goBack();
     },
     { signal }
   );

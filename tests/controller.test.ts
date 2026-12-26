@@ -33,7 +33,9 @@ function fakeScene() {
     hideCase: mock(() => {
       present = false;
     }),
-    setBack: mock(() => {}),
+    setBack: mock((..._drawn: unknown[]) => {}),
+    setSpine: mock(() => {}),
+    setFoil: mock(() => {}),
     setPlastic: mock(() => {}),
     setOpen: mock((_open: boolean) => {}),
     setInspecting: mock((_inspecting: boolean) => {}),
@@ -54,6 +56,7 @@ function fakeScene() {
 let scene: ReturnType<typeof fakeScene>;
 const failing = new Set<string>();
 const withoutCors = new Set<string>();
+const slow = new Map<string, Promise<void>>();
 
 await mock.module("../src/case/scene", () => ({
   createCaseScene: () => (scene = fakeScene()),
@@ -68,12 +71,14 @@ let container: HTMLElement;
 beforeEach(() => {
   failing.clear();
   withoutCors.clear();
+  slow.clear();
   clearImageCache();
   container = document.body.appendChild(document.createElement("div"));
   globalThis.Image = class {
     src = "";
     crossOrigin: string | null = null;
     async decode() {
+      await slow.get(this.src);
       const cors = this.crossOrigin === "anonymous";
       const blocked = cors && withoutCors.has(this.src);
       if (blocked || failing.has(this.src)) throw new Error("no image");
@@ -87,9 +92,10 @@ afterEach(() => {
 });
 
 const box = () => container.querySelector<HTMLElement>(".keepcase-stage")!;
-const press = (key: string) => {
+const press = (key: string, repeat = false) => {
   const event = new KeyboardEvent("keydown", {
     key,
+    repeat,
     bubbles: true,
     cancelable: true,
   });
@@ -140,6 +146,21 @@ test("escape leaves a case that is not dismissible, and lets the key through", a
   expect(press("Escape").defaultPrevented).toBe(false);
   expect(hooks.onClosing).not.toHaveBeenCalled();
   expect(box().getAttribute("aria-label")).toContain("Game a");
+});
+
+test("a held escape goes back one step and stays off the page", async () => {
+  const { hooks } = await shown({ dismissible: false });
+  press("e");
+  for (const state of [
+    { open: true, inspecting: false },
+    { open: false, inspecting: false },
+  ]) {
+    press("Escape");
+    expect(press("Escape", true).defaultPrevented).toBe(true);
+    expect(hooks.onChange).toHaveBeenLastCalledWith(state);
+  }
+  press("Escape");
+  expect(press("Escape", true).defaultPrevented).toBe(false);
 });
 
 test("switching while open retires the old case and opens the next", async () => {
@@ -214,4 +235,36 @@ test("a swipe that turns into a scroll leaves the case as it was", async () => {
   box().dispatchEvent(new PointerEvent("pointercancel", swipe));
   expect(scene.getSpin()).toBe(1.5);
   expect(box().getAttribute("aria-pressed")).toBe("true");
+});
+
+test("slow extra images are added later, and only to their own case", async () => {
+  const load = async (id: string) => {
+    const { promise, resolve } = Promise.withResolvers<void>();
+    const [image, foil, shot] = ["spine", "foil", "shot"].map((name) => {
+      slow.set(`/${id}-${name}.png`, promise);
+      return `/${id}-${name}.png`;
+    });
+    const onShown = mock(() => {});
+    viewer.show(item(id, { foil, spine: { image } }), undefined, { onShown });
+    viewer.setBack(id, { shots: [shot] });
+    await Bun.sleep(700);
+    expect(onShown).toHaveBeenCalledTimes(1);
+    expect(scene.setBack.mock.lastCall?.[3]).toEqual({ shots: [], logo: null });
+    return resolve;
+  };
+  const viewer = createCaseViewer(container);
+  const finishFirst = await load("a");
+  const finishSecond = await load("b");
+  finishFirst();
+  await settle();
+  expect(scene.setSpine).not.toHaveBeenCalled();
+  expect(scene.setFoil).not.toHaveBeenCalled();
+  expect(scene.setBack).toHaveBeenCalledTimes(2);
+  finishSecond();
+  await settle();
+  expect(scene.setSpine).toHaveBeenCalledTimes(1);
+  expect(scene.setFoil).toHaveBeenCalledTimes(1);
+  expect(scene.setBack.mock.lastCall?.[3]).toMatchObject({
+    shots: [{ src: "/b-shot.png" }],
+  });
 });
