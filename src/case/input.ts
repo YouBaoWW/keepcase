@@ -55,6 +55,7 @@ export function createViewerInput(
   let moved = false;
   const held = new Map<SpinKey, string>();
   let spinRaf = 0;
+  let escapePassed = false;
 
   const cancelSpinFrame = () => {
     if (!spinRaf) return;
@@ -198,7 +199,8 @@ export function createViewerInput(
     } else if (key === "e") {
       if (!e.repeat) callbacks.onEject();
     } else if (key === "Escape") {
-      if (!callbacks.onDismiss()) return;
+      if (!e.repeat) escapePassed = !callbacks.onDismiss();
+      if (escapePassed) return;
       e.stopPropagation();
     } else if (isSpinKey(key)) {
       startSpin(key, e.code);
