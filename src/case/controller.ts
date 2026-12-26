@@ -105,6 +105,7 @@ export function createCaseViewer(
   let grabbed: Grab | null = null;
   let announcedId: string | null = null;
   let stepDirection: 1 | -1 = 1;
+  let incoming: Session | null = null;
   const knownDetails = new Map<string, Promise<CaseBackDetails>>();
 
   const isBusy = () =>
@@ -263,6 +264,7 @@ export function createCaseViewer(
     input.stopSpin();
     current = null;
     displayed = null;
+    incoming = null;
     box.tabIndex = -1;
     scene.hideCase();
   };
@@ -274,10 +276,11 @@ export function createCaseViewer(
   const finish = (session: Session) => {
     if (session !== current) return;
     const shown = displayed;
+    const overtaken = incoming;
     reset();
     updateAria();
     announce(null);
-    retire(shown, session);
+    retire(shown, overtaken, session);
   };
 
   const requestClose = () => {
@@ -399,6 +402,10 @@ export function createCaseViewer(
     };
     session.img = cover;
     if (swap) {
+      const overtaken = incoming;
+      incoming = session;
+      retire(overtaken);
+      if (session !== current || session.closing) return;
       await new Promise<void>((resolve) => {
         scene.swapCase(
           art,
@@ -409,7 +416,8 @@ export function createCaseViewer(
           onArrived
         );
       });
-      if (session !== current) return;
+      if (session !== incoming) return;
+      incoming = null;
       session.swapping = false;
     } else {
       scene.showCase(art, dock, onDocked);
@@ -417,7 +425,7 @@ export function createCaseViewer(
     const outgoing = displayed;
     displayed = session;
     retire(outgoing);
-    if (session !== current) return;
+    if (session !== displayed) return;
     if (!spine) {
       void pendingSpine.then((images) => {
         if (session === current && images.length) scene.setSpine(item, images);
@@ -449,15 +457,16 @@ export function createCaseViewer(
     if (destroyed) return;
     const previous = current;
     const shown = displayed;
+    const overtaken = incoming;
     const swap = shown !== null && scene.isPresent() && !previous?.closing;
     const reopen = swap && Boolean(previous?.open || previous?.reopen);
     if (swap) {
       input.stopSpin();
       current = null;
-      if (previous !== shown) retire(previous);
+      if (previous !== shown && previous !== overtaken) retire(previous);
     } else {
       reset();
-      retire(previous, shown);
+      retire(previous, shown, overtaken);
     }
     if (destroyed || current) return;
 
@@ -504,6 +513,8 @@ export function createCaseViewer(
     if (destroyed) return;
     destroyed = true;
     current = null;
+    displayed = null;
+    incoming = null;
     input.destroy();
     resizeObserver.disconnect();
     motionQuery.removeEventListener("change", onMotionChange);

@@ -148,6 +148,34 @@ test("escape leaves a case that is not dismissible, and lets the key through", a
   expect(box().getAttribute("aria-label")).toContain("Game a");
 });
 
+test("a swap that lands while the next cover loads counts as shown", async () => {
+  const { viewer, hooks } = await shown();
+  const cover = Promise.withResolvers<void>();
+  const { decode } = Image.prototype;
+  Image.prototype.decode = function () {
+    return this.src === "/c.png" ? cover.promise : decode.call(this);
+  };
+  let land = () => {};
+  scene.swapCase.mockImplementationOnce(
+    (_art, _dock, _direction, _docked, swapped) => {
+      land = swapped;
+    }
+  );
+  const passing = { onShown: mock(() => {}), onClosed: mock(() => {}) };
+  viewer.show(item("b"), undefined, passing);
+  await settle();
+  viewer.show(item("c"));
+  await settle();
+  expect(passing.onClosed).not.toHaveBeenCalled();
+  land();
+  await settle();
+  expect(hooks.onClosed).toHaveBeenCalledTimes(1);
+  expect(passing.onShown).toHaveBeenCalledTimes(1);
+  cover.resolve();
+  await settle();
+  expect(passing.onClosed).toHaveBeenCalledTimes(1);
+});
+
 test("a held escape goes back one step and stays off the page", async () => {
   const { hooks } = await shown({ dismissible: false });
   press("e");
