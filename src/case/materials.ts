@@ -271,6 +271,12 @@ export function createCaseMaterials(
     for (const slot of Object.keys(owned) as TextureSlot[]) own(slot, null);
   };
 
+  const setFoil = (texture: Texture) => {
+    own("foil", texture);
+    foil.foilMap.value = texture;
+    foil.foilAmount.value = 1;
+  };
+
   const release = () => {
     for (const texture of Object.values(owned)) disposeTexture(texture);
     for (const material of Object.values(materials)) material.dispose();
@@ -292,15 +298,12 @@ export function createCaseMaterials(
       clearTextures();
       cover.map = own("cover", coverTex);
       bookletFront.map = coverTex;
-      if (foilTex) {
-        own("foil", foilTex);
-        foil.foilMap.value = foilTex;
-        foil.foilAmount.value = 1;
-      }
+      if (foilTex) setFoil(foilTex);
       spine.map = own("spine", spineTex);
       back.color.set(backColor);
       label.color.set("#1a1a1a");
     },
+    setFoil,
     setSpine(texture: Texture) {
       spine.map = own("spine", texture);
     },
