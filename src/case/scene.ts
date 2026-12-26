@@ -699,6 +699,7 @@ export function createCaseScene(
       if (disposed) return;
       disposed = true;
       pendingLabel = null;
+      drawings = {};
       labelSession++;
       active = false;
       cancelLoop();

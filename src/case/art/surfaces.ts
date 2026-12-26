@@ -367,6 +367,7 @@ export function createSurfaceTextures(): SurfaceTextures {
     redraw() {
       const fresh = drawSurfaces();
       for (const key of Object.keys(drawn) as (keyof typeof drawn)[]) {
+        disposeTexture(drawn[key]);
         drawn[key].image = fresh[key].image;
         drawn[key].needsUpdate = true;
       }
