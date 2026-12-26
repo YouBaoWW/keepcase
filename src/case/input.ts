@@ -89,6 +89,12 @@ export function createViewerInput(
     callbacks.onRelease(0);
   };
 
+  const onBlur = () => {
+    const settles = held.size > 0 && !moved;
+    stopSpin();
+    if (settles) callbacks.onRelease(0);
+  };
+
   const onPointerDown = (e: PointerEvent) => {
     if (e.button > 0) return;
     if (drag && target.hasPointerCapture(drag.pointerId)) return;
@@ -213,7 +219,7 @@ export function createViewerInput(
   target.addEventListener("pointercancel", onPointerCancel);
   target.addEventListener("keydown", onKeyDown);
   target.addEventListener("keyup", onKeyUp);
-  target.addEventListener("blur", stopSpin);
+  target.addEventListener("blur", onBlur);
 
   const destroy = () => {
     stopSpin();
@@ -224,7 +230,7 @@ export function createViewerInput(
     target.removeEventListener("pointercancel", onPointerCancel);
     target.removeEventListener("keydown", onKeyDown);
     target.removeEventListener("keyup", onKeyUp);
-    target.removeEventListener("blur", stopSpin);
+    target.removeEventListener("blur", onBlur);
   };
 
   return { stopSpin, destroy };
