@@ -87,9 +87,10 @@ afterEach(() => {
 });
 
 const box = () => container.querySelector<HTMLElement>(".keepcase-stage")!;
-const press = (key: string) => {
+const press = (key: string, repeat = false) => {
   const event = new KeyboardEvent("keydown", {
     key,
+    repeat,
     bubbles: true,
     cancelable: true,
   });
@@ -140,6 +141,21 @@ test("escape leaves a case that is not dismissible, and lets the key through", a
   expect(press("Escape").defaultPrevented).toBe(false);
   expect(hooks.onClosing).not.toHaveBeenCalled();
   expect(box().getAttribute("aria-label")).toContain("Game a");
+});
+
+test("a held escape goes back one step and stays off the page", async () => {
+  const { hooks } = await shown({ dismissible: false });
+  press("e");
+  for (const state of [
+    { open: true, inspecting: false },
+    { open: false, inspecting: false },
+  ]) {
+    press("Escape");
+    expect(press("Escape", true).defaultPrevented).toBe(true);
+    expect(hooks.onChange).toHaveBeenLastCalledWith(state);
+  }
+  press("Escape");
+  expect(press("Escape", true).defaultPrevented).toBe(false);
 });
 
 test("switching while open retires the old case and opens the next", async () => {
