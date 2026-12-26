@@ -525,6 +525,7 @@ export function createCaseViewer(
   return {
     show,
     requestClose,
+    dismiss,
     setBack,
     preload,
     warmUp,
