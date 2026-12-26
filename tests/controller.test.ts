@@ -92,9 +92,10 @@ afterEach(() => {
 });
 
 const box = () => container.querySelector<HTMLElement>(".keepcase-stage")!;
-const press = (key: string) => {
+const press = (key: string, repeat = false) => {
   const event = new KeyboardEvent("keydown", {
     key,
+    repeat,
     bubbles: true,
     cancelable: true,
   });
@@ -173,6 +174,21 @@ test("a swap that lands while the next cover loads counts as shown", async () =>
   cover.resolve();
   await settle();
   expect(passing.onClosed).toHaveBeenCalledTimes(1);
+});
+
+test("a held escape goes back one step and stays off the page", async () => {
+  const { hooks } = await shown({ dismissible: false });
+  press("e");
+  for (const state of [
+    { open: true, inspecting: false },
+    { open: false, inspecting: false },
+  ]) {
+    press("Escape");
+    expect(press("Escape", true).defaultPrevented).toBe(true);
+    expect(hooks.onChange).toHaveBeenLastCalledWith(state);
+  }
+  press("Escape");
+  expect(press("Escape", true).defaultPrevented).toBe(false);
 });
 
 test("switching while open retires the old case and opens the next", async () => {

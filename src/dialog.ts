@@ -70,26 +70,22 @@ export function attachCases(
   let waiting: { trigger: HTMLElement } | null = null;
   let warmTimer = 0;
 
-  const details = (id: string) => {
+  const loadDetails = (id: string) => {
     let pending = detailsCache.get(id);
     if (!pending) {
-      pending = (async () => {
-        try {
-          return (await fetchDetails?.(id)) ?? {};
-        } catch {
-          detailsCache.delete(id);
-          return {};
-        }
-      })();
+      pending = (async () => (await fetchDetails?.(id)) ?? {})();
       detailsCache.set(id, pending);
+      pending.catch(() => detailsCache.delete(id));
     }
     return pending;
   };
 
+  const details = (id: string) => loadDetails(id).catch(() => ({}));
+
   const loadViewer = () => {
     viewer ??= loadCreateCaseViewer().then((createCaseViewer) => {
       signal.throwIfAborted();
-      return createCaseViewer(root, { ...options, loadDetails: details });
+      return createCaseViewer(root, { ...options, loadDetails });
     });
     return viewer;
   };

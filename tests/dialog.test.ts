@@ -127,6 +127,24 @@ test("a failed load closes the dialog and can be retried", async () => {
   cases.destroy();
 });
 
+test("details that fail reach the viewer as an error and can be retried", async () => {
+  const recovered = { blurb: "A classic" };
+  const fetchDetails = mock(async () => recovered);
+  fetchDetails.mockRejectedValueOnce(new Error("offline"));
+  const cases = attach({ details: fetchDetails });
+  button("a").click();
+  await settle();
+  const load = loader.viewers[0].options.loadDetails!;
+  const failed = load("a");
+  expect(await cases.details("a")).toEqual({});
+  await expect(failed).rejects.toThrow("offline");
+  expect(fetchDetails).toHaveBeenCalledTimes(1);
+  expect(await load("a")).toEqual(recovered);
+  expect(await cases.details("a")).toEqual(recovered);
+  expect(fetchDetails).toHaveBeenCalledTimes(2);
+  cases.destroy();
+});
+
 test("setTriggers adds, removes and never binds twice", async () => {
   const cases = attach({}, '[data-game="a"]');
   button("b").click();
