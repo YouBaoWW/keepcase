@@ -1,7 +1,7 @@
 {
   "name": "@draguta/keepcase",
   "version": "0.2.2",
-  "description": "Framework-agnostic interactive 3D physical game case and disc viewer built with Three.js",
+  "description": "Interactive 3D game cases and discs for React, Svelte, Astro, and plain JavaScript.",
   "type": "module",
   "license": "MIT",
   "author": "Vasile Draguța <dragutavasile@gmail.com>",
@@ -22,7 +22,12 @@
     "game-case",
     "dvd-case",
     "disc",
-    "astro-component"
+    "astro-component",
+    "react",
+    "svelte",
+    "astro",
+    "video-games",
+    "game-collection"
   ],
   "files": [
     "dist",
