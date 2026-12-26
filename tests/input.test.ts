@@ -37,3 +37,31 @@ test("a drag that lost its pointer does not block the next one", () => {
   fire("pointermove", 2, 280);
   expect(onTurn).toHaveBeenCalledTimes(1);
 });
+
+test("letter shortcuts follow the key position only on non-Latin layouts", () => {
+  const target = document.createElement("div");
+  const calls = { onFlip: mock(), onEject: mock(), onRelease: mock() };
+  createViewerInput(target, calls as never);
+  const fire = (type: string, key: string, code: string) =>
+    target.dispatchEvent(
+      new KeyboardEvent(type, { key, code, cancelable: true })
+    );
+
+  for (const [a, d, f, e] of ["фвау", "αδφε"]) {
+    expect(fire("keydown", f, "KeyF")).toBe(false);
+    expect(fire("keydown", e, "KeyE")).toBe(false);
+    expect(fire("keydown", a, "KeyA")).toBe(false);
+    fire("keyup", a, "KeyA");
+    expect(fire("keydown", d, "KeyD")).toBe(false);
+    fire("keyup", "d", "KeyD");
+  }
+  expect(calls.onFlip).toHaveBeenCalledTimes(2);
+  expect(calls.onEject).toHaveBeenCalledTimes(2);
+  expect(calls.onRelease).toHaveBeenCalledTimes(4);
+
+  expect(fire("keydown", "q", "KeyA")).toBe(true);
+  expect(fire("keydown", ".", "KeyE")).toBe(true);
+  expect(fire("keydown", "é", "KeyE")).toBe(true);
+  expect(fire("keydown", "f", "KeyY")).toBe(false);
+  expect(calls.onFlip).toHaveBeenCalledTimes(3);
+});
