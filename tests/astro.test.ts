@@ -129,7 +129,7 @@ test("an astro shelf tries again after a failed details request", async () => {
   const details = { blurb: "A classic" };
   respond(new Response("", { status: 503 }), Response.json(details));
   const load = await openShelf("a", { detailsUrl: "/games/[id].json" });
-  expect(await load("a")).toEqual({});
+  await expect(load("a")).rejects.toThrow("503");
   expect(await load("a")).toEqual(details);
 });
 
