@@ -169,3 +169,30 @@ test("a trigger reopened while the viewer loads is shown once", async () => {
   expect(loader.viewers[0].shown).toHaveLength(1);
   cases.destroy();
 });
+
+test("escape on the close button goes back one step", async () => {
+  const cases = attach();
+  button("a").click();
+  await settle();
+  const [viewer] = loader.viewers;
+  const escape = (init: KeyboardEventInit = {}) => {
+    const event = new KeyboardEvent("keydown", {
+      key: "Escape",
+      bubbles: true,
+      cancelable: true,
+      ...init,
+    });
+    dialog().querySelector("[data-case-close]")!.dispatchEvent(event);
+    return event;
+  };
+  expect(escape().defaultPrevented).toBe(true);
+  expect(escape({ repeat: true }).defaultPrevented).toBe(true);
+  await settle();
+  expect(viewer.dismiss).toHaveBeenCalledTimes(1);
+  pressEscape();
+  await settle();
+  expect(viewer.dismiss).toHaveBeenCalledTimes(2);
+  expect(viewer.requestClose).not.toHaveBeenCalled();
+  expect(dialog().open).toBe(true);
+  cases.destroy();
+});
